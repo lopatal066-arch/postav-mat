@@ -185,6 +185,52 @@ body {
   box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
 }
 
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand-name,
+.overlay-brand,
+.reward-brand {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.brand-tag {
+  font-size: 11px;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+
+.overlay-brand {
+  margin-bottom: 12px;
+  font-size: 11px;
+  opacity: .9;
+}
+
+.reward-brand {
+  text-align: center;
+  margin-bottom: 12px;
+  font-size: 11px;
+}
+
+.footer-brand {
+  margin: 10px 0 0;
+  font-size: 11px;
+  letter-spacing: .03em;
+  color: #6f6253;
+  text-align: center;
+  line-height: 1.5;
+}
+
 .title {
   margin: 0;
   font-size: clamp(30px, 4vw, 40px);
