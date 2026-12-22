@@ -3,52 +3,124 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Поставь мат</title>
+  <title>Поставь мат за 30 секунд</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23b58863'/%3E%3Ctext x='50' y='74' font-size='72' text-anchor='middle'%3E%E2%99%9E%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main class="layout">
     <section class="board-area">
-      <div class="board-wrap">
+      <div class="board-wrap" id="board-wrap">
         <div id="board" class="board" aria-label="Шахматная доска"></div>
-        <div id="overlay" class="overlay hidden">
+
+        <div id="intro" class="overlay">
           <div class="overlay-card">
-            <div class="overlay-emoji" id="overlay-emoji">🏆</div>
-            <h2 id="overlay-title">Мат!</h2>
-            <p id="overlay-text"></p>
-            <button id="overlay-btn" class="btn btn-primary">Ещё раз</button>
+            <div class="overlay-emoji">⏱️</div>
+            <h2>30 секунд</h2>
+            <p>Поставь мат белыми.<br>Компьютер не играет — только ты и доска.</p>
+            <button id="start-btn" class="btn btn-primary">Начать</button>
           </div>
-          <div id="confetti" class="confetti"></div>
         </div>
       </div>
     </section>
 
     <aside class="panel">
       <h1 class="title">Поставь мат</h1>
-      <p class="subtitle">Белые начинают. На всё — 5 минут.</p>
+      <p class="subtitle">30 секунд. Только белые. Никакого компьютера.</p>
 
       <div class="timer-card" id="timer-card">
-        <div class="timer" id="timer">05:00</div>
+        <div class="timer" id="timer">00:30</div>
         <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
-        <div class="timer-hint" id="timer-hint">Таймер пойдёт после первого хода</div>
+        <div class="timer-hint" id="timer-hint">Нажми «Начать»</div>
       </div>
 
-      <div class="status" id="status">Ход белых</div>
+      <div class="status" id="status">Нажми «Начать»</div>
 
-      <div class="moves-card">
-        <div class="moves-head">Ходы</div>
-        <div class="moves" id="moves"><span class="moves-empty">Пока пусто</span></div>
-      </div>
+      <ol class="steps">
+        <li class="step active" id="step1">
+          <span class="step-num">1</span>
+          <div class="step-body">
+            <b>Мат за 30 секунд</b>
+            <span>даёт первую часть ссылки</span>
+          </div>
+        </li>
+        <li class="step" id="step2">
+          <span class="step-num">2</span>
+          <div class="step-body">
+            <b>Испытание шифром</b>
+            <span>даёт вторую часть ссылки</span>
+          </div>
+        </li>
+        <li class="step" id="step3">
+          <span class="step-num">3</span>
+          <div class="step-body">
+            <b>Вопрос об игре</b>
+            <span>финальный сайт</span>
+          </div>
+        </li>
+      </ol>
 
       <div class="actions">
-        <button id="undo" class="btn" disabled>Отменить ход</button>
         <button id="reset" class="btn">Заново</button>
       </div>
 
-      <p class="note">Кликни по фигуре, затем по клетке — или перетащи её.</p>
+      <p class="note">Кликни по фигуре, затем по клетке — или перетащи её. Если мат не получился, ход сам вернётся назад.</p>
     </aside>
   </main>
+
+  <!-- Победа + награда -->
+  <div id="reward" class="modal hidden">
+    <div class="reward-card">
+      <div class="reward-emoji">🏆</div>
+      <h2>Мат! Конь взлетел.</h2>
+      <p class="reward-sub" id="win-text"></p>
+
+      <div class="reward-block">
+        <div class="reward-label">Часть 1 · после мата</div>
+        <div class="code-row">
+          <code id="part1">https://lopatal066-arch.github.io/game-</code>
+          <button class="copy-btn" data-copy="part1">Скопировать</button>
+        </div>
+      </div>
+
+      <div class="reward-block">
+        <div class="reward-label">Испытание · часть 2</div>
+        <p class="trial-text">Расшифруй слово шифром Цезаря (сдвиг 3):</p>
+        <div class="cipher">txhvwlrq</div>
+        <div class="trial-row">
+          <input id="trial-input" type="text" placeholder="Ответ латиницей" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button id="trial-btn" class="btn btn-primary">Проверить</button>
+        </div>
+        <div id="trial-msg" class="trial-msg"></div>
+
+        <div id="trial-reward" class="trial-reward hidden">
+          <div class="code-row">
+            <code id="part2">question/</code>
+            <button class="copy-btn" data-copy="part2">Скопировать</button>
+          </div>
+          <div class="full-link">
+            <div class="reward-label">Полная ссылка</div>
+            <a id="full-link" href="https://lopatal066-arch.github.io/game-question/" target="_blank" rel="noopener">https://lopatal066-arch.github.io/game-question/</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="reward-actions">
+        <button id="reward-reset" class="btn">Сыграть ещё раз</button>
+      </div>
+    </div>
+    <div id="confetti" class="confetti"></div>
+  </div>
+
+  <!-- Время вышло -->
+  <div id="timeout" class="modal hidden">
+    <div class="overlay-card">
+      <div class="overlay-emoji">⏰</div>
+      <h2>Время вышло!</h2>
+      <p>30 секунд истекли. Попробуй ещё раз — теперь ты знаешь, что искать.</p>
+      <button id="timeout-reset" class="btn btn-primary">Ещё раз</button>
+    </div>
+  </div>
 
   <script src="vendor/chess.js"></script>
   <script src="app.js"></script>

@@ -2,35 +2,54 @@
   "use strict";
 
   const START_FEN = "r2qkb1r/1p1ppp1p/2n3b1/r2N2n1/p7/1P6/P1PPQPPP/RNB1KB1R w KQkq - 0 1";
-  const TOTAL_MS = 5 * 60 * 1000;
+  const TOTAL_MS = 30 * 1000;
+  const LOW_MS = 10 * 1000;
   const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
   const PIECE_BOX = { k: "K", q: "Q", r: "R", b: "B", n: "N", p: "P" };
 
+  const PART1 = "https://lopatal066-arch.github.io/game-";
+  const PART2 = "question/";
+  const FULL_LINK = "https://lopatal066-arch.github.io/game-question/";
+  const TRIAL_ANSWER = "question";
+
   const boardEl = document.getElementById("board");
-  const overlayEl = document.getElementById("overlay");
-  const overlayEmoji = document.getElementById("overlay-emoji");
-  const overlayTitle = document.getElementById("overlay-title");
-  const overlayText = document.getElementById("overlay-text");
-  const overlayBtn = document.getElementById("overlay-btn");
-  const confettiEl = document.getElementById("confetti");
+  const boardWrap = document.getElementById("board-wrap");
+  const introEl = document.getElementById("intro");
+  const startBtn = document.getElementById("start-btn");
   const timerEl = document.getElementById("timer");
   const timerCard = document.getElementById("timer-card");
   const timerFill = document.getElementById("timer-fill");
   const timerHint = document.getElementById("timer-hint");
   const statusEl = document.getElementById("status");
-  const movesEl = document.getElementById("moves");
-  const undoBtn = document.getElementById("undo");
   const resetBtn = document.getElementById("reset");
+
+  const stepEls = [null, document.getElementById("step1"), document.getElementById("step2"), document.getElementById("step3")];
+
+  const rewardEl = document.getElementById("reward");
+  const winTextEl = document.getElementById("win-text");
+  const rewardResetBtn = document.getElementById("reward-reset");
+  const confettiEl = document.getElementById("confetti");
+  const trialInput = document.getElementById("trial-input");
+  const trialBtn = document.getElementById("trial-btn");
+  const trialMsg = document.getElementById("trial-msg");
+  const trialReward = document.getElementById("trial-reward");
+
+  const timeoutEl = document.getElementById("timeout");
+  const timeoutResetBtn = document.getElementById("timeout-reset");
 
   let game = new Chess(START_FEN);
   let selected = null;
   let legalTargets = new Map();
   let lastMove = null;
   let drag = null;
+  let revertTimeout = null;
 
   const state = {
+    started: false,
     over: false,
-    result: null, // "win" | "lose" | "draw" | "timeout"
+    reverting: false,
+    result: null, // "win" | "timeout"
+    trialSolved: false,
   };
 
   const timer = {
@@ -91,9 +110,7 @@
       sq.classList.toggle("selected", selected === sqName);
       sq.classList.toggle("check", check && kingSquare === sqName);
 
-      // remove dynamic markers
-      const old = sq.querySelectorAll(".dot, .ring");
-      old.forEach((n) => n.remove());
+      sq.querySelectorAll(".dot, .ring").forEach(function (n) { n.remove(); });
 
       const piece = game.get(sqName);
       let img = sq.querySelector(".piece");
@@ -108,6 +125,7 @@
           sq.appendChild(img);
         }
         if (img.getAttribute("src") !== src) img.setAttribute("src", src);
+        img.style.visibility = "";
       } else if (img) {
         img.remove();
       }
@@ -146,15 +164,15 @@
     const pct = Math.max(0, Math.min(100, (timer.remaining / TOTAL_MS) * 100));
     timerFill.style.width = pct + "%";
 
-    const low = timer.status === "running" && timer.remaining <= 30000;
+    const low = timer.status === "running" && timer.remaining <= LOW_MS;
     timerCard.classList.toggle("running", timer.status === "running");
     timerCard.classList.toggle("low", low);
     timerCard.classList.toggle("dead", timer.status === "done" && timer.remaining <= 0);
 
     if (timer.status === "idle") {
-      timerHint.textContent = "Таймер пойдёт после первого хода";
+      timerHint.textContent = "Нажми «Начать»";
     } else if (timer.status === "running") {
-      timerHint.textContent = low ? "Осталось меньше 30 секунд!" : "Время идёт";
+      timerHint.textContent = low ? "Скорее! Время на исходе!" : "Время идёт";
     } else if (timer.remaining <= 0) {
       timerHint.textContent = "Время вышло";
     } else if (state.result === "win") {
@@ -164,11 +182,14 @@
     }
   }
 
-  function startTimer() {
-    if (timer.status !== "idle") return;
+  function startGame() {
+    if (state.started) return;
+    state.started = true;
+    introEl.classList.add("hidden");
     timer.status = "running";
     timer.deadline = Date.now() + timer.remaining;
     renderTimer();
+    updateStatus();
   }
 
   function stopTimer() {
@@ -180,17 +201,19 @@
   }
 
   function onTimeout() {
+    if (state.over) return;
+    clearTimeout(revertTimeout);
     timer.remaining = 0;
     timer.status = "done";
     state.over = true;
+    state.reverting = false;
     state.result = "timeout";
-    selected = null;
-    legalTargets.clear();
+    clearSelection();
+    hideFlight();
     renderTimer();
     render();
     updateStatus();
-    updateButtons();
-    showOverlay("lose", "⏰", "Время вышло!", "Мат так и не случился. Попробуй ещё раз — у тебя снова 5 минут.");
+    showModal(timeoutEl);
   }
 
   setInterval(function () {
@@ -203,56 +226,25 @@
     }
   }, 100);
 
-  /* ---------- Moves ---------- */
-
-  function updateMoves() {
-    const history = game.history();
-    movesEl.innerHTML = "";
-    if (history.length === 0) {
-      const empty = document.createElement("span");
-      empty.className = "moves-empty";
-      empty.textContent = "Пока пусто";
-      movesEl.appendChild(empty);
-      return;
-    }
-    for (let i = 0; i < history.length; i += 2) {
-      const row = document.createElement("div");
-      row.className = "move-pair";
-
-      const num = document.createElement("span");
-      num.className = "move-num";
-      num.textContent = (i / 2 + 1) + ".";
-      row.appendChild(num);
-
-      const w = document.createElement("span");
-      w.className = "move-san w";
-      w.textContent = history[i];
-      row.appendChild(w);
-
-      if (history[i + 1]) {
-        const b = document.createElement("span");
-        b.className = "move-san b";
-        b.textContent = history[i + 1];
-        row.appendChild(b);
-      }
-      movesEl.appendChild(row);
-    }
-    movesEl.scrollTop = movesEl.scrollHeight;
-  }
+  /* ---------- Status / steps ---------- */
 
   function updateStatus() {
-    statusEl.classList.remove("check");
+    statusEl.classList.remove("check", "bad", "idle");
 
     if (state.over) {
-      if (state.result === "win") {
-        statusEl.textContent = "Мат! Ты победил 🏆";
-      } else if (state.result === "lose") {
-        statusEl.textContent = "Мат тебе 💀";
-      } else if (state.result === "draw") {
-        statusEl.textContent = "Ничья";
-      } else {
-        statusEl.textContent = "Время вышло";
-      }
+      statusEl.textContent = state.result === "win" ? "Мат! 🏆" : "Время вышло";
+      return;
+    }
+
+    if (!state.started || timer.status === "idle") {
+      statusEl.textContent = "Нажми «Начать»";
+      statusEl.classList.add("idle");
+      return;
+    }
+
+    if (state.reverting) {
+      statusEl.textContent = game.isCheck() ? "Шах, но не мат! Попробуй ещё" : "Не мат! Попробуй ещё";
+      statusEl.classList.add("bad");
       return;
     }
 
@@ -260,19 +252,28 @@
       statusEl.textContent = "Шах!";
       statusEl.classList.add("check");
     } else {
-      statusEl.textContent = game.turn() === "w" ? "Ход белых" : "Ход чёрных";
+      statusEl.textContent = "Ход белых";
     }
   }
 
-  function updateButtons() {
-    undoBtn.disabled = state.over || game.history().length === 0;
+  function setSteps(active) {
+    for (let i = 1; i <= 3; i++) {
+      const el = stepEls[i];
+      el.classList.toggle("done", i < active);
+      el.classList.toggle("active", i === active);
+    }
+  }
+
+  /* ---------- Moves ---------- */
+
+  function canInteract() {
+    return state.started && !state.over && !state.reverting && timer.status === "running";
   }
 
   function selectSquare(square) {
     selected = square;
     legalTargets = new Map();
-    const moves = game.moves({ square: square, verbose: true });
-    moves.forEach(function (m) {
+    game.moves({ square: square, verbose: true }).forEach(function (m) {
       legalTargets.set(m.to, m);
     });
     render();
@@ -284,9 +285,9 @@
   }
 
   function tryMove(from, to) {
-    if (state.over) return false;
+    if (!canInteract()) return false;
     const piece = game.get(from);
-    if (!piece) return false;
+    if (!piece || piece.color !== "w") return false;
 
     const options = { from: from, to: to };
     if (piece.type === "p" && (to[1] === "8" || to[1] === "1")) {
@@ -303,88 +304,185 @@
 
     clearSelection();
     lastMove = { from: move.from, to: move.to };
-
-    if (timer.status === "idle") startTimer();
-
     render();
-    updateMoves();
-    checkGameEnd();
+
+    if (game.isCheckmate()) {
+      onMate();
+      return true;
+    }
+
+    // Не мат — ход возвращается назад, таймер продолжает идти.
+    state.reverting = true;
     updateStatus();
-    updateButtons();
+    boardWrap.classList.remove("shake");
+    void boardWrap.offsetWidth;
+    boardWrap.classList.add("shake");
+
+    clearTimeout(revertTimeout);
+    revertTimeout = setTimeout(function () {
+      if (state.over) return;
+      game.undo();
+      lastMove = null;
+      state.reverting = false;
+      render();
+      updateStatus();
+    }, 700);
+
     return true;
   }
 
-  function checkGameEnd() {
-    if (game.isCheckmate()) {
-      stopTimer();
-      state.over = true;
-      const whiteWon = game.turn() === "b";
-      state.result = whiteWon ? "win" : "lose";
-
-      if (whiteWon) {
-        const elapsed = TOTAL_MS - timer.remaining;
-        const n = game.history().length;
-        const timeText = elapsed < 1000 ? "меньше чем за секунду" : "за " + formatElapsed(elapsed);
-        renderTimer();
-        showOverlay(
-          "win",
-          "🏆",
-          "Мат!",
-          "Ты поставил мат " + timeText + ". Ходов: " + n + ". Красиво!"
-        );
-      } else {
-        showOverlay("lose", "💀", "Мат тебе", "Чёрные успели первыми. Нажми «Ещё раз» и попробуй снова.");
-      }
-      return;
-    }
-
-    if (game.isStalemate()) {
-      stopTimer();
-      state.over = true;
-      state.result = "draw";
-      showOverlay("draw", "🤝", "Пат", "Ничья: у соперника нет ходов, но и шаха тоже нет.");
-      return;
-    }
-
-    if (game.isDraw()) {
-      stopTimer();
-      state.over = true;
-      state.result = "draw";
-      showOverlay("draw", "🤝", "Ничья", "Партия окончилась вничью. Попробуй ещё раз!");
-    }
-  }
-
   function handleSquare(square) {
-    if (state.over) return;
+    if (!canInteract()) return;
 
     if (selected && legalTargets.has(square)) {
       if (tryMove(selected, square)) return;
     }
 
     const piece = game.get(square);
-    if (piece && piece.color === game.turn()) {
+    if (piece && piece.color === "w") {
       if (selected === square) {
         clearSelection();
         render();
       } else {
         selectSquare(square);
       }
-    } else {
+    } else if (selected) {
       clearSelection();
       render();
     }
   }
 
+  /* ---------- Mate: knight flight & reward ---------- */
+
+  function onMate() {
+    stopTimer();
+    state.over = true;
+    state.result = "win";
+    renderTimer();
+    updateStatus();
+    setSteps(2);
+
+    boardWrap.classList.add("win-glow");
+    setTimeout(flyKnight, 140);
+    setTimeout(showReward, 1850);
+  }
+
+  function flyKnight() {
+    const sqEl = squares.get("f6");
+    const img = sqEl ? sqEl.querySelector(".piece") : null;
+    if (!img) {
+      showReward();
+      return;
+    }
+
+    const rect = img.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    const clone = document.createElement("img");
+    clone.className = "flying-knight";
+    clone.src = img.getAttribute("src");
+    clone.alt = "";
+    clone.style.left = rect.left + "px";
+    clone.style.top = rect.top + "px";
+    clone.style.width = rect.width + "px";
+    clone.style.height = rect.height + "px";
+    document.body.appendChild(clone);
+    img.style.visibility = "hidden";
+
+    const ring = document.createElement("div");
+    ring.className = "flash-ring";
+    ring.style.left = cx + "px";
+    ring.style.top = cy + "px";
+    const ringSize = rect.width * 1.5;
+    ring.style.width = ringSize + "px";
+    ring.style.height = ringSize + "px";
+    document.body.appendChild(ring);
+
+    for (let i = 0; i < 34; i++) {
+      const s = document.createElement("span");
+      s.className = "sparkle";
+      const size = 5 + Math.random() * 12;
+      const angle = (-Math.PI / 2) + (Math.random() - 0.5) * Math.PI * 1.6;
+      const dist = 40 + Math.random() * 260;
+      s.style.left = cx + "px";
+      s.style.top = cy + "px";
+      s.style.width = size + "px";
+      s.style.height = size + "px";
+      s.style.setProperty("--tx", Math.cos(angle) * dist + "px");
+      s.style.setProperty("--ty", Math.sin(angle) * dist + "px");
+      s.style.setProperty("--dur", (0.7 + Math.random() * 0.9) + "s");
+      s.style.animationDelay = (Math.random() * 0.25) + "s";
+      document.body.appendChild(s);
+    }
+
+    setTimeout(function () {
+      if (clone.parentNode) clone.remove();
+      if (ring.parentNode) ring.remove();
+      document.querySelectorAll(".sparkle").forEach(function (n) { n.remove(); });
+    }, 2300);
+  }
+
+  function hideFlight() {
+    document.querySelectorAll(".flying-knight, .sparkle, .flash-ring").forEach(function (n) { n.remove(); });
+    boardWrap.classList.remove("win-glow", "shake");
+  }
+
+  function showReward() {
+    if (!state.over || state.result !== "win") return;
+    const elapsed = TOTAL_MS - timer.remaining;
+    const timeText = elapsed < 1000 ? "меньше чем за секунду" : "за " + formatElapsed(elapsed);
+    winTextEl.textContent = "Ты поставил мат " + timeText + ". Конь взлетел — забирай награду.";
+    showModal(rewardEl);
+    spawnConfetti();
+  }
+
+  /* ---------- Trial ---------- */
+
+  function submitTrial() {
+    if (state.trialSolved) return;
+    const raw = trialInput.value || "";
+    const normalized = raw.toLowerCase().replace(/[^a-z]/g, "");
+
+    if (!normalized) {
+      trialMsg.textContent = "Сначала введи ответ.";
+      trialMsg.classList.remove("ok");
+      shakeInput();
+      return;
+    }
+
+    if (normalized === TRIAL_ANSWER) {
+      state.trialSolved = true;
+      trialMsg.textContent = "Верно! Держи вторую часть ссылки.";
+      trialMsg.classList.add("ok");
+      trialReward.classList.remove("hidden");
+      trialInput.disabled = true;
+      trialBtn.disabled = true;
+      setSteps(3);
+      spawnConfetti();
+    } else {
+      trialMsg.textContent = "Не то. Подсказка: сдвигай буквы на 3 назад по алфавиту (t → q, x → u…).";
+      trialMsg.classList.remove("ok");
+      shakeInput();
+    }
+  }
+
+  function shakeInput() {
+    trialInput.classList.remove("shake");
+    void trialInput.offsetWidth;
+    trialInput.classList.add("shake");
+  }
+
   /* ---------- Pointer: click + drag ---------- */
 
   boardEl.addEventListener("pointerdown", function (e) {
-    if (state.over) return;
+    if (!canInteract()) return;
     const sqEl = e.target.closest(".square");
     if (!sqEl) return;
     const square = sqEl.dataset.square;
     const piece = game.get(square);
 
-    if (piece && piece.color === game.turn()) {
+    if (piece && piece.color === "w") {
       drag = {
         from: square,
         startX: e.clientX,
@@ -392,7 +490,6 @@
         active: false,
         ghost: null,
         pieceEl: sqEl.querySelector(".piece"),
-        pointerId: e.pointerId,
       };
       e.preventDefault();
     } else {
@@ -402,6 +499,10 @@
 
   window.addEventListener("pointermove", function (e) {
     if (!drag) return;
+    if (!canInteract()) {
+      drag = null;
+      return;
+    }
     if (!drag.active) {
       if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 5) return;
       drag.active = true;
@@ -410,6 +511,7 @@
       if (drag.pieceEl) drag.pieceEl.classList.add("dragging");
 
       const piece = game.get(drag.from);
+      if (!piece) return;
       const ghost = document.createElement("img");
       ghost.className = "drag-ghost";
       ghost.alt = "";
@@ -455,82 +557,110 @@
     drag = null;
   });
 
-  /* ---------- Overlay & confetti ---------- */
+  /* ---------- Modals, confetti, copy ---------- */
+
+  function showModal(el) {
+    el.classList.remove("hidden");
+  }
 
   function spawnConfetti() {
     confettiEl.innerHTML = "";
     const colors = ["#f2b23e", "#7bd88f", "#ef5350", "#5aa9e6", "#ffffff", "#e879f9"];
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 80; i++) {
       const bit = document.createElement("i");
-      const duration = 2.2 + Math.random() * 2.2;
-      const delay = Math.random() * 0.6;
       bit.style.left = Math.random() * 100 + "%";
       bit.style.background = colors[Math.floor(Math.random() * colors.length)];
-      bit.style.animationDuration = duration + "s";
-      bit.style.animationDelay = delay + "s";
-      bit.style.width = 6 + Math.random() * 6 + "px";
-      bit.style.height = 10 + Math.random() * 8 + "px";
+      bit.style.animationDuration = (2.2 + Math.random() * 2.2) + "s";
+      bit.style.animationDelay = (Math.random() * 0.7) + "s";
+      bit.style.width = (6 + Math.random() * 6) + "px";
+      bit.style.height = (10 + Math.random() * 8) + "px";
       confettiEl.appendChild(bit);
     }
   }
 
-  function showOverlay(kind, emoji, title, text) {
-    overlayEmoji.textContent = emoji;
-    overlayTitle.textContent = title;
-    overlayText.textContent = text;
-    overlayBtn.textContent = kind === "win" ? "Сыграть ещё раз" : "Ещё раз";
-    confettiEl.innerHTML = "";
-    if (kind === "win") spawnConfetti();
-    overlayEl.classList.remove("hidden");
+  function copyText(text, btn) {
+    function done() {
+      const old = btn.textContent;
+      btn.textContent = "Скопировано!";
+      setTimeout(function () { btn.textContent = old; }, 1400);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
   }
 
-  /* ---------- Reset / undo ---------- */
+  function fallbackCopy(text, done) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (err) { /* ignore */ }
+    ta.remove();
+  }
+
+  document.querySelectorAll(".copy-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const el = document.getElementById(btn.dataset.copy);
+      copyText(el ? el.textContent.trim() : "", btn);
+    });
+  });
+
+  /* ---------- Reset ---------- */
 
   function resetGame() {
+    clearTimeout(revertTimeout);
+
     game = new Chess(START_FEN);
     selected = null;
     legalTargets = new Map();
     lastMove = null;
     drag = null;
+
+    state.started = false;
     state.over = false;
+    state.reverting = false;
     state.result = null;
+    state.trialSolved = false;
 
     timer.status = "idle";
     timer.remaining = TOTAL_MS;
     timer.deadline = 0;
 
-    overlayEl.classList.add("hidden");
+    hideFlight();
+    rewardEl.classList.add("hidden");
+    timeoutEl.classList.add("hidden");
+    introEl.classList.remove("hidden");
     confettiEl.innerHTML = "";
+
+    trialInput.value = "";
+    trialInput.disabled = false;
+    trialBtn.disabled = false;
+    trialMsg.textContent = "";
+    trialMsg.classList.remove("ok");
+    trialReward.classList.add("hidden");
+
+    setSteps(1);
     renderTimer();
     render();
-    updateMoves();
     updateStatus();
-    updateButtons();
-  }
-
-  function undoMove() {
-    if (state.over || game.history().length === 0) return;
-    game.undo();
-    clearSelection();
-    const verbose = game.history({ verbose: true });
-    if (verbose.length > 0) {
-      const last = verbose[verbose.length - 1];
-      lastMove = { from: last.from, to: last.to };
-    } else {
-      lastMove = null;
-    }
-    render();
-    updateMoves();
-    updateStatus();
-    updateButtons();
   }
 
   /* ---------- Wiring ---------- */
 
-  overlayBtn.addEventListener("click", resetGame);
+  startBtn.addEventListener("click", startGame);
   resetBtn.addEventListener("click", resetGame);
-  undoBtn.addEventListener("click", undoMove);
+  rewardResetBtn.addEventListener("click", resetGame);
+  timeoutResetBtn.addEventListener("click", resetGame);
+  trialBtn.addEventListener("click", submitTrial);
+  trialInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") submitTrial();
+  });
 
   buildBoard();
+  render();
   resetGame();
 })();
