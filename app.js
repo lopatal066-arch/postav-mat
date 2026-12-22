@@ -324,11 +324,13 @@
       if (whiteWon) {
         const elapsed = TOTAL_MS - timer.remaining;
         const n = game.history().length;
+        const timeText = elapsed < 1000 ? "меньше чем за секунду" : "за " + formatElapsed(elapsed);
+        renderTimer();
         showOverlay(
           "win",
           "🏆",
           "Мат!",
-          "Ты поставил мат за " + formatElapsed(elapsed) + ". Ходов: " + n + ". Красиво!"
+          "Ты поставил мат " + timeText + ". Ходов: " + n + ". Красиво!"
         );
       } else {
         showOverlay("lose", "💀", "Мат тебе", "Чёрные успели первыми. Нажми «Ещё раз» и попробуй снова.");
