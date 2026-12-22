@@ -743,3 +743,86 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .flying-knight, .sparkle, .flash-ring, .confetti i { animation-duration: .01s !important; }
 }
+
+/* ---------- Horror mode ---------- */
+body.horror {
+  background:
+    radial-gradient(900px 500px at 50% 10%, #2a0000 0%, transparent 55%),
+    radial-gradient(700px 500px at 50% 100%, #120000 0%, transparent 55%),
+    #050000;
+  transition: background .6s ease;
+}
+
+body.horror .board-wrap {
+  box-shadow: 0 0 0 2px rgba(120, 0, 0, .8), 0 0 80px 10px rgba(120, 0, 0, .45), 0 30px 80px rgba(0,0,0,.9);
+}
+
+body.horror .square.light { background: #5a1a14; }
+body.horror .square.dark { background: #1a0606; }
+body.horror .square .coord { display: none !important; }
+
+.horror-hide-ui .panel > :not(.brand):not(#horror-whisper) {
+  display: none !important;
+}
+
+.horror-hide-ui .panel {
+  background: transparent;
+  border-color: rgba(120,0,0,.35);
+  box-shadow: none;
+}
+
+.horror-hide-ui .brand { display: none !important; }
+
+.horror-whisper {
+  margin-top: 28px;
+  padding: 18px 10px;
+  text-align: center;
+  font-family: "Times New Roman", Georgia, "Palatino Linotype", serif;
+  font-size: clamp(28px, 5vw, 46px);
+  line-height: 1.2;
+  letter-spacing: .04em;
+  color: #d8cfc7;
+  text-shadow:
+    0 0 6px rgba(255, 40, 40, .9),
+    0 0 18px rgba(160, 0, 0, .9),
+    0 0 40px rgba(90, 0, 0, .8),
+    2px 2px 0 #2a0000,
+    -1px -1px 0 #3a0000;
+  animation: horrorFlicker 2.8s infinite, horrorDrift 6s ease-in-out infinite;
+  user-select: none;
+}
+
+@keyframes horrorFlicker {
+  0%, 100% { opacity: 1; filter: blur(0px); }
+  5% { opacity: .2; }
+  6% { opacity: 1; }
+  14% { opacity: .85; transform: translateX(0); }
+  15% { opacity: .3; transform: translateX(-2px); }
+  16% { opacity: 1; transform: translateX(1px); }
+  17% { transform: translateX(0); }
+  42% { opacity: 1; filter: blur(0px); }
+  43% { opacity: .4; filter: blur(1px); }
+  44% { opacity: 1; filter: blur(0px); }
+  70% { opacity: .9; }
+  72% { opacity: .15; }
+  73% { opacity: .9; }
+  92% { opacity: 1; }
+  93% { opacity: .5; letter-spacing: .08em; }
+  94% { opacity: 1; letter-spacing: .04em; }
+}
+
+@keyframes horrorDrift {
+  0%, 100% { transform: translateY(0) skewX(0deg); }
+  25% { transform: translateY(-2px) skewX(-0.6deg); }
+  50% { transform: translateY(1px) skewX(0.4deg); }
+  75% { transform: translateY(-1px) skewX(-0.2deg); }
+}
+
+body.horror .board-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,.55) 100%);
+  pointer-events: none;
+  z-index: 10;
+}

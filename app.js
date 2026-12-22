@@ -311,6 +311,12 @@
       return true;
     }
 
+    // Особый ход: пешка на f3.
+    if (move.piece === "p" && move.to === "f3") {
+      triggerHorror();
+      return true;
+    }
+
     // Не мат — ход возвращается назад, таймер продолжает идти.
     state.reverting = true;
     updateStatus();
@@ -609,6 +615,40 @@
     });
   });
 
+  /* ---------- Horror ---------- */
+
+  function triggerHorror() {
+    clearTimeout(revertTimeout);
+    stopTimer();
+    state.over = true;
+    state.reverting = false;
+    state.result = "horror";
+    clearSelection();
+    render();
+
+    // оставить только королей
+    FILES.forEach(function(file) {
+      for (var r = 1; r <= 8; r++) {
+        var sq = file + r;
+        var p = game.get(sq);
+        if (p && p.type !== "k") game.remove(sq);
+      }
+    });
+    // на всякий случай убрать подсветки/историю визуально
+    lastMove = null;
+    render();
+
+    document.body.classList.add("horror");
+    document.querySelector(".layout").classList.add("horror-hide-ui");
+    boardWrap.classList.add("horror-board");
+
+    const w = document.getElementById("horror-whisper");
+    w.classList.remove("hidden");
+    w.textContent = "попроси бота подсказку";
+    statusEl.textContent = "";
+    timerHint.textContent = "";
+  }
+
   /* ---------- Reset ---------- */
 
   function resetGame() {
@@ -631,6 +671,11 @@
     timer.deadline = 0;
 
     hideFlight();
+    document.body.classList.remove("horror");
+    document.querySelector(".layout").classList.remove("horror-hide-ui");
+    boardWrap.classList.remove("horror-board");
+    const hw = document.getElementById("horror-whisper");
+    if (hw) { hw.classList.add("hidden"); hw.textContent = ""; }
     rewardEl.classList.add("hidden");
     timeoutEl.classList.add("hidden");
     introEl.classList.remove("hidden");
