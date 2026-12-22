@@ -232,7 +232,8 @@
     statusEl.classList.remove("check", "bad", "idle");
 
     if (state.over) {
-      statusEl.textContent = state.result === "win" ? "Мат! 🏆" : "Время вышло";
+      if (state.result === "win") statusEl.textContent = "Мат! 🏆";
+      else if (state.result === "timeout") statusEl.textContent = "Время вышло";
       return;
     }
 
@@ -644,7 +645,10 @@
 
     const w = document.getElementById("horror-whisper");
     w.classList.remove("hidden");
+    w.setAttribute("aria-hidden", "false");
     w.textContent = "попроси бота подсказку";
+    const hr = document.getElementById("horror-reset");
+    if (hr) hr.classList.remove("hidden");
     statusEl.textContent = "";
     timerHint.textContent = "";
   }
@@ -675,7 +679,9 @@
     document.querySelector(".layout").classList.remove("horror-hide-ui");
     boardWrap.classList.remove("horror-board");
     const hw = document.getElementById("horror-whisper");
-    if (hw) { hw.classList.add("hidden"); hw.textContent = ""; }
+    if (hw) { hw.classList.add("hidden"); hw.setAttribute("aria-hidden", "true"); hw.textContent = ""; }
+    const hreset = document.getElementById("horror-reset");
+    if (hreset) hreset.classList.add("hidden");
     rewardEl.classList.add("hidden");
     timeoutEl.classList.add("hidden");
     introEl.classList.remove("hidden");
