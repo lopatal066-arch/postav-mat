@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Поставь мат</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="layout">
+    <section class="board-area">
+      <div class="board-wrap">
+        <div id="board" class="board" aria-label="Шахматная доска"></div>
+        <div id="overlay" class="overlay hidden">
+          <div class="overlay-card">
+            <div class="overlay-emoji" id="overlay-emoji">🏆</div>
+            <h2 id="overlay-title">Мат!</h2>
+            <p id="overlay-text"></p>
+            <button id="overlay-btn" class="btn btn-primary">Ещё раз</button>
+          </div>
+          <div id="confetti" class="confetti"></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h1 class="title">Поставь мат</h1>
+      <p class="subtitle">Белые начинают. На всё — 5 минут.</p>
+
+      <div class="timer-card" id="timer-card">
+        <div class="timer" id="timer">05:00</div>
+        <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+        <div class="timer-hint" id="timer-hint">Таймер пойдёт после первого хода</div>
+      </div>
+
+      <div class="status" id="status">Ход белых</div>
+
+      <div class="moves-card">
+        <div class="moves-head">Ходы</div>
+        <div class="moves" id="moves"><span class="moves-empty">Пока пусто</span></div>
+      </div>
+
+      <div class="actions">
+        <button id="undo" class="btn" disabled>Отменить ход</button>
+        <button id="reset" class="btn">Заново</button>
+      </div>
+
+      <p class="note">Кликни по фигуре, затем по клетке — или перетащи её.</p>
+    </aside>
+  </main>
+
+  <script src="vendor/chess.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
